@@ -1,0 +1,20 @@
+---
+# Main tasks for monitoring role
+
+- name: Install prerequisites
+  yum:
+    name:
+      - wget
+      - tar
+      - curl
+    state: present
+
+- name: Create monitoring user
+  user:
+    name: prometheus
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+
+- include_tasks: install_node_exporter.yml
+- include_tasks: install_filebeat.yml

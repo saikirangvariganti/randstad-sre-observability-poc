@@ -1,0 +1,71 @@
+# Recording rules for SRE golden signals
+groups:
+  - name: sre_golden_signals
+    interval: 30s
+    rules:
+      # Latency - request duration percentiles
+      - record: job:http_request_duration_seconds:p50
+        expr: histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket[5m])) by (job, le))
+
+      - record: job:http_request_duration_seconds:p95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (job, le))
+
+      - record: job:http_request_duration_seconds:p99
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (job, le))
+
+      # Traffic - request rate
+      - record: job:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m])) by (job)
+
+      - record: job:http_requests:rate1h
+        expr: sum(rate(http_requests_total[1h])) by (job)
+
+      # Errors - error rate and ratio
+      - record: job:http_errors:rate5m
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) by (job)
+
+      - record: job:http_error_ratio:rate5m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (job)
+          /
+          sum(rate(http_requests_total[5m])) by (job)
+
+      # Saturation - resource utilisation
+      - record: instance:node_cpu_utilisation:ratio
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)
+
+      - record: instance:node_memory_utilisation:ratio
+        expr: |
+          1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+      - record: instance:node_disk_utilisation:ratio
+        expr: |
+          1 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})
+
+  - name: slo_calculations
+    interval: 30s
+    rules:
+      # SLO burn rate (multi-window)
+      - record: job:slo_error_budget_remaining:ratio
+        expr: |
+          1 - (
+            sum(rate(http_requests_total{status=~"5.."}[30d])) by (job)
+            /
+            sum(rate(http_requests_total[30d])) by (job)
+          ) / 0.001
+
+      # 1h burn rate
+      - record: job:slo_burn_rate:1h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[1h])) by (job)
+          /
+          sum(rate(http_requests_total[1h])) by (job)
+          / 0.001
+
+      # 6h burn rate
+      - record: job:slo_burn_rate:6h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[6h])) by (job)
+          /
+          sum(rate(http_requests_total[6h])) by (job)
+          / 0.001

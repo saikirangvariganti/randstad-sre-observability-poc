@@ -1,0 +1,51 @@
+{
+  "index_patterns": ["logs-*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 3,
+      "number_of_replicas": 1,
+      "index.lifecycle.name": "observability-ilm-policy",
+      "index.lifecycle.rollover_alias": "logs",
+      "index.codec": "best_compression",
+      "index.refresh_interval": "5s",
+      "index.mapping.total_fields.limit": 2000
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "message": { "type": "text" },
+        "level": { "type": "keyword" },
+        "service": { "type": "keyword" },
+        "environment": { "type": "keyword" },
+        "host": { "type": "keyword" },
+        "trace_id": { "type": "keyword" },
+        "span_id": { "type": "keyword" },
+        "request_id": { "type": "keyword" },
+        "duration_ms": { "type": "float" },
+        "status_code": { "type": "integer" },
+        "method": { "type": "keyword" },
+        "path": { "type": "keyword" },
+        "error": {
+          "properties": {
+            "type": { "type": "keyword" },
+            "message": { "type": "text" },
+            "stack_trace": { "type": "text", "index": false }
+          }
+        },
+        "kubernetes": {
+          "properties": {
+            "namespace": { "type": "keyword" },
+            "pod_name": { "type": "keyword" },
+            "container_name": { "type": "keyword" },
+            "node_name": { "type": "keyword" }
+          }
+        }
+      }
+    }
+  },
+  "priority": 200,
+  "composed_of": [],
+  "_meta": {
+    "description": "Index template for observability logs with ILM"
+  }
+}

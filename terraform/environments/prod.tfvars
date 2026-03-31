@@ -1,0 +1,13 @@
+environment              = "production"
+vpc_id                   = "vpc-0123456789abcdef0"
+subnet_ids               = ["subnet-aaa111", "subnet-bbb222", "subnet-ccc333"]
+prometheus_instance_type  = "t3.xlarge"
+prometheus_storage_gb     = 500
+prometheus_retention_days = 15
+grafana_instance_type     = "t3.medium"
+es_instance_type          = "r6g.large.elasticsearch"
+es_instance_count         = 3
+es_ebs_volume_size        = 500
+kafka_instance_type       = "kafka.m5.large"
+kafka_broker_count        = 3
+kafka_ebs_volume_size     = 500

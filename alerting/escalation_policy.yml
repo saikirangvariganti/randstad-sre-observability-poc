@@ -1,0 +1,57 @@
+# Escalation policy definitions
+policies:
+  - name: "sre-critical"
+    description: "Critical SRE alerts - immediate escalation"
+    escalation_rules:
+      - delay_minutes: 0
+        targets:
+          - type: "on-call-schedule"
+            id: "sre-primary-on-call"
+      - delay_minutes: 10
+        targets:
+          - type: "on-call-schedule"
+            id: "sre-secondary-on-call"
+      - delay_minutes: 30
+        targets:
+          - type: "user"
+            id: "sre-manager"
+
+  - name: "sre-warning"
+    description: "Warning alerts - standard escalation"
+    escalation_rules:
+      - delay_minutes: 0
+        targets:
+          - type: "on-call-schedule"
+            id: "sre-primary-on-call"
+      - delay_minutes: 30
+        targets:
+          - type: "on-call-schedule"
+            id: "sre-secondary-on-call"
+
+  - name: "data-pipeline"
+    description: "Data pipeline alerts"
+    escalation_rules:
+      - delay_minutes: 0
+        targets:
+          - type: "on-call-schedule"
+            id: "data-eng-primary-on-call"
+      - delay_minutes: 15
+        targets:
+          - type: "on-call-schedule"
+            id: "sre-primary-on-call"
+
+on_call_schedules:
+  - id: "sre-primary-on-call"
+    name: "SRE Primary On-Call"
+    timezone: "Europe/London"
+    rotation_type: "weekly"
+
+  - id: "sre-secondary-on-call"
+    name: "SRE Secondary On-Call"
+    timezone: "Europe/London"
+    rotation_type: "weekly"
+
+  - id: "data-eng-primary-on-call"
+    name: "Data Engineering Primary"
+    timezone: "Europe/London"
+    rotation_type: "weekly"

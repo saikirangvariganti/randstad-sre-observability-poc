@@ -1,0 +1,70 @@
+# AlertManager configuration for PagerDuty integration
+global:
+  resolve_timeout: 5m
+  pagerduty_url: "https://events.pagerduty.com/v2/enqueue"
+
+route:
+  receiver: "default"
+  group_by: ["alertname", "service", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+  routes:
+    - match:
+        severity: critical
+      receiver: "pagerduty-critical"
+      group_wait: 10s
+      repeat_interval: 1h
+      continue: true
+
+    - match:
+        severity: warning
+      receiver: "pagerduty-warning"
+      group_wait: 1m
+      repeat_interval: 4h
+
+    - match:
+        team: data-pipeline
+      receiver: "pagerduty-data-pipeline"
+      group_wait: 30s
+
+receivers:
+  - name: "default"
+    pagerduty_configs:
+      - routing_key: "${PAGERDUTY_DEFAULT_KEY}"
+        severity: '{{ if eq .CommonLabels.severity "critical" }}critical{{ else }}warning{{ end }}'
+        description: '{{ .CommonAnnotations.summary }}'
+        details:
+          description: '{{ .CommonAnnotations.description }}'
+          runbook: '{{ .CommonAnnotations.runbook }}'
+          dashboard: '{{ .CommonAnnotations.dashboard }}'
+          num_firing: '{{ .Alerts.Firing | len }}'
+
+  - name: "pagerduty-critical"
+    pagerduty_configs:
+      - routing_key: "${PAGERDUTY_CRITICAL_KEY}"
+        severity: "critical"
+        description: '[CRITICAL] {{ .CommonAnnotations.summary }}'
+        details:
+          description: '{{ .CommonAnnotations.description }}'
+          runbook: '{{ .CommonAnnotations.runbook }}'
+
+  - name: "pagerduty-warning"
+    pagerduty_configs:
+      - routing_key: "${PAGERDUTY_WARNING_KEY}"
+        severity: "warning"
+        description: '[WARNING] {{ .CommonAnnotations.summary }}'
+
+  - name: "pagerduty-data-pipeline"
+    pagerduty_configs:
+      - routing_key: "${PAGERDUTY_DATAPIPELINE_KEY}"
+        severity: '{{ .CommonLabels.severity }}'
+        description: '[DATA] {{ .CommonAnnotations.summary }}'
+
+inhibit_rules:
+  - source_match:
+      severity: "critical"
+    target_match:
+      severity: "warning"
+    equal: ["alertname", "service"]

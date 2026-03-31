@@ -1,0 +1,62 @@
+# Prometheus federation configuration
+# Global Prometheus scrapes recording rules from regional Prometheus instances
+
+global:
+  scrape_interval: 60s
+  evaluation_interval: 60s
+  external_labels:
+    cluster: "global"
+    role: "federation"
+
+scrape_configs:
+  - job_name: "federate-eu-west"
+    honor_labels: true
+    metrics_path: "/federate"
+    params:
+      match[]:
+        - '{__name__=~"job:.*"}'
+        - '{__name__=~"instance:.*"}'
+        - 'up'
+    static_configs:
+      - targets:
+          - "prometheus-eu-west.internal:9090"
+        labels:
+          region: "eu-west-1"
+
+  - job_name: "federate-eu-north"
+    honor_labels: true
+    metrics_path: "/federate"
+    params:
+      match[]:
+        - '{__name__=~"job:.*"}'
+        - '{__name__=~"instance:.*"}'
+        - 'up'
+    static_configs:
+      - targets:
+          - "prometheus-eu-north.internal:9090"
+        labels:
+          region: "eu-north-1"
+
+  - job_name: "federate-us-east"
+    honor_labels: true
+    metrics_path: "/federate"
+    params:
+      match[]:
+        - '{__name__=~"job:.*"}'
+        - '{__name__=~"instance:.*"}'
+        - 'up'
+    static_configs:
+      - targets:
+          - "prometheus-us-east.internal:9090"
+        labels:
+          region: "us-east-1"
+
+rule_files:
+  - "global_recording_rules.yml"
+  - "global_alerting_rules.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - "alertmanager-global:9093"

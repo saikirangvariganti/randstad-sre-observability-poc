@@ -1,0 +1,112 @@
+# Alerting rules based on SLO burn rates and golden signals
+groups:
+  - name: slo_burn_rate_alerts
+    rules:
+      # Fast burn - 2% budget consumed in 1 hour (14.4x burn rate)
+      - alert: SLOBurnRateFast
+        expr: job:slo_burn_rate:1h > 14.4 and job:slo_burn_rate:6h > 6
+        for: 2m
+        labels:
+          severity: critical
+          team: sre
+          runbook: "https://runbooks.internal/slo-burn-rate-fast"
+        annotations:
+          summary: "High SLO burn rate for {{ $labels.job }}"
+          description: "{{ $labels.job }} is consuming error budget at {{ $value }}x the allowed rate (1h window)"
+          dashboard: "https://grafana.internal/d/slo-burn-rate"
+
+      # Slow burn - 5% budget consumed in 6 hours (2x burn rate)
+      - alert: SLOBurnRateSlow
+        expr: job:slo_burn_rate:6h > 2
+        for: 15m
+        labels:
+          severity: warning
+          team: sre
+          runbook: "https://runbooks.internal/slo-burn-rate-slow"
+        annotations:
+          summary: "Elevated SLO burn rate for {{ $labels.job }}"
+          description: "{{ $labels.job }} is consuming error budget at {{ $value }}x the allowed rate (6h window)"
+
+  - name: golden_signal_alerts
+    rules:
+      - alert: HighLatencyP99
+        expr: job:http_request_duration_seconds:p99 > 2.0
+        for: 5m
+        labels:
+          severity: warning
+          team: sre
+        annotations:
+          summary: "P99 latency above 2s for {{ $labels.job }}"
+          description: "P99 latency is {{ $value }}s"
+
+      - alert: HighErrorRate
+        expr: job:http_error_ratio:rate5m > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          team: sre
+          runbook: "https://runbooks.internal/high-error-rate"
+        annotations:
+          summary: "Error rate above 1% for {{ $labels.job }}"
+          description: "Error ratio is {{ $value | humanizePercentage }}"
+
+      - alert: HighCPUUtilisation
+        expr: instance:node_cpu_utilisation:ratio > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "CPU utilisation above 85% on {{ $labels.instance }}"
+
+      - alert: DiskSpaceLow
+        expr: instance:node_disk_utilisation:ratio > 0.90
+        for: 5m
+        labels:
+          severity: critical
+          team: infrastructure
+          runbook: "https://runbooks.internal/disk-space-low"
+        annotations:
+          summary: "Disk usage above 90% on {{ $labels.instance }}"
+
+  - name: kafka_alerts
+    rules:
+      - alert: KafkaConsumerLag
+        expr: kafka_consumer_group_lag > 10000
+        for: 10m
+        labels:
+          severity: warning
+          team: data-pipeline
+        annotations:
+          summary: "Kafka consumer lag high for {{ $labels.group }}"
+          description: "Consumer group {{ $labels.group }} has {{ $value }} messages lag"
+
+      - alert: KafkaBrokerDown
+        expr: kafka_brokers < 3
+        for: 1m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Kafka broker count below 3"
+
+  - name: elasticsearch_alerts
+    rules:
+      - alert: ElasticsearchClusterRed
+        expr: elasticsearch_cluster_health_status{color="red"} == 1
+        for: 1m
+        labels:
+          severity: critical
+          team: sre
+          runbook: "https://runbooks.internal/es-cluster-red"
+        annotations:
+          summary: "Elasticsearch cluster health is RED"
+
+      - alert: ElasticsearchHighDiskUsage
+        expr: elasticsearch_filesystem_data_used_percent > 85
+        for: 10m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Elasticsearch disk usage above 85% on {{ $labels.name }}"

@@ -1,0 +1,77 @@
+{
+  "objects": [
+    {
+      "id": "observability-log-analysis",
+      "type": "dashboard",
+      "attributes": {
+        "title": "Observability Log Analysis",
+        "description": "Real-time log analysis for SRE observability",
+        "panelsJSON": [
+          {
+            "panelIndex": "1",
+            "title": "Log Volume by Service",
+            "type": "visualization",
+            "visualization": {
+              "type": "area",
+              "aggs": [
+                { "type": "date_histogram", "field": "@timestamp", "interval": "auto" },
+                { "type": "terms", "field": "service", "size": 10 }
+              ]
+            }
+          },
+          {
+            "panelIndex": "2",
+            "title": "Error Rate by Service",
+            "type": "visualization",
+            "visualization": {
+              "type": "line",
+              "aggs": [
+                { "type": "date_histogram", "field": "@timestamp", "interval": "5m" },
+                { "type": "filters", "filters": { "errors": { "query": "level:ERROR OR level:FATAL" }, "total": { "query": "*" } } }
+              ]
+            }
+          },
+          {
+            "panelIndex": "3",
+            "title": "Top Errors",
+            "type": "visualization",
+            "visualization": {
+              "type": "table",
+              "aggs": [
+                { "type": "terms", "field": "error.type", "size": 20 },
+                { "type": "terms", "field": "service", "size": 10 }
+              ],
+              "filter": { "query": "level:ERROR OR level:FATAL" }
+            }
+          },
+          {
+            "panelIndex": "4",
+            "title": "Latency Distribution",
+            "type": "visualization",
+            "visualization": {
+              "type": "histogram",
+              "aggs": [
+                { "type": "histogram", "field": "duration_ms", "interval": 50 },
+                { "type": "terms", "field": "service", "size": 5 }
+              ]
+            }
+          },
+          {
+            "panelIndex": "5",
+            "title": "Log Search",
+            "type": "search",
+            "search": {
+              "columns": ["@timestamp", "service", "level", "message"],
+              "sort": [["@timestamp", "desc"]],
+              "filter": {}
+            }
+          }
+        ],
+        "timeRestore": true,
+        "timeTo": "now",
+        "timeFrom": "now-1h",
+        "refreshInterval": { "value": 30000, "display": "30 seconds" }
+      }
+    }
+  ]
+}

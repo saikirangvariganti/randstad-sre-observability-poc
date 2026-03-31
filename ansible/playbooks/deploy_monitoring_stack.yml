@@ -1,0 +1,117 @@
+---
+# Ansible playbook: Deploy full monitoring stack
+# Deploys Prometheus, Grafana, node-exporter, Filebeat, and Kafka agents
+
+- name: Deploy monitoring agents on all hosts
+  hosts: monitoring_targets
+  become: true
+  vars:
+    prometheus_version: "2.48.0"
+    node_exporter_version: "1.7.0"
+    filebeat_version: "8.11.0"
+
+  tasks:
+    - name: Install node-exporter
+      include_role:
+        name: monitoring
+        tasks_from: install_node_exporter
+
+    - name: Install Filebeat for log shipping
+      include_role:
+        name: monitoring
+        tasks_from: install_filebeat
+
+    - name: Configure Filebeat outputs
+      template:
+        src: "../roles/monitoring/templates/filebeat.yml.j2"
+        dest: /etc/filebeat/filebeat.yml
+        owner: root
+        group: root
+        mode: "0644"
+      notify: restart filebeat
+
+- name: Deploy Prometheus server
+  hosts: prometheus_servers
+  become: true
+  vars:
+    prometheus_retention: "15d"
+    prometheus_storage_path: "/data/prometheus"
+
+  tasks:
+    - name: Create Prometheus data directory
+      file:
+        path: "{{ prometheus_storage_path }}"
+        state: directory
+        owner: prometheus
+        group: prometheus
+        mode: "0755"
+
+    - name: Deploy Prometheus configuration
+      template:
+        src: "../roles/monitoring/templates/prometheus.yml.j2"
+        dest: /etc/prometheus/prometheus.yml
+        owner: prometheus
+        group: prometheus
+        mode: "0644"
+      notify: restart prometheus
+
+    - name: Deploy recording rules
+      copy:
+        src: "../../../prometheus/rules/recording_rules.yml"
+        dest: /etc/prometheus/rules/recording_rules.yml
+        owner: prometheus
+        group: prometheus
+      notify: reload prometheus
+
+    - name: Deploy alerting rules
+      copy:
+        src: "../../../prometheus/rules/alerting_rules.yml"
+        dest: /etc/prometheus/rules/alerting_rules.yml
+        owner: prometheus
+        group: prometheus
+      notify: reload prometheus
+
+  handlers:
+    - name: restart prometheus
+      systemd:
+        name: prometheus
+        state: restarted
+        daemon_reload: true
+
+    - name: reload prometheus
+      uri:
+        url: "http://localhost:9090/-/reload"
+        method: POST
+        status_code: 200
+
+- name: Deploy Grafana server
+  hosts: grafana_servers
+  become: true
+
+  tasks:
+    - name: Install Grafana
+      yum:
+        name: grafana
+        state: present
+
+    - name: Configure Grafana datasources
+      template:
+        src: "../roles/monitoring/templates/grafana_datasources.yml.j2"
+        dest: /etc/grafana/provisioning/datasources/prometheus.yml
+        owner: grafana
+        group: grafana
+      notify: restart grafana
+
+    - name: Deploy Grafana dashboards
+      copy:
+        src: "../../../grafana/dashboards/"
+        dest: /etc/grafana/provisioning/dashboards/
+        owner: grafana
+        group: grafana
+      notify: restart grafana
+
+  handlers:
+    - name: restart grafana
+      systemd:
+        name: grafana-server
+        state: restarted
